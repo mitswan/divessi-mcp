@@ -39,11 +39,15 @@ Writes are disabled by default. To enable them on a Linux desktop, install Zenit
 
 Review the exact target and requested saved values in the **local** dialog. Type `allow_once` there to approve one mutation. There is no tool argument or chat response that suppresses this prompt. Edits and removals require a readable active record and a fresh snapshot before sending. Creation blocks an existing active dive at the same date and entry time. A save counts as successful only after a separate authenticated read sees the exact expected result. If the outcome is uncertain, a `pending` file freezes further writes across process restarts. Inspect the SSI logbook before manually resolving the journal; never clear it just to retry an unclear submission. A missing record alone does not confirm removal; an observed deletion marker is required.
 
+### Preapprove one exact create from the local host
+
+For a create already reviewed and explicitly authorized outside the popup, a trusted local operator can place `approve-once.json` (mode `0600`) in the private journal directory. It accepts `action: "allow_once"`, `preview_sha256` (the lowercase SHA-256 of the exact UTF-8 local confirmation text), and an RFC 3339 `expires_at` no more than five minutes ahead. The account and all create fields are part of the preview. The server consumes the file before sending, and expires or rejects mismatched permits. This is not an MCP tool argument and does not apply to edits or removals. The pending journal and read-back checks still apply.
+
 ## API status and scope
 
 This is **unofficial** and not affiliated with, endorsed by, or supported by Scuba Schools International or HEAD Watersports. It implements a small subset of the wire contract documented by [agrippa1994/divessi-client](https://github.com/agrippa1994/divessi-client/tree/0039646e6c71aa237bb9766176f1c5ae5bde906f). The service can change or restrict access. Use it only with your own or explicitly authorized account.
 
-The read and write paths are tested against synthetic HTTP fixtures, including an uncertain save and the resulting write freeze. Successful authentication, field acceptance, and live account mutations have **not** been independently validated. Bulk imports and automated writes are not implemented.
+The read and write paths are tested against synthetic HTTP fixtures, including an uncertain save and the resulting write freeze. Authentication, live reads, and a single create with exact read-back have also been verified against an authorized SSI account. Edit and removal have not been tested against a live account. Bulk imports are not implemented.
 
 ## Verification
 

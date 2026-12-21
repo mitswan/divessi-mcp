@@ -291,7 +291,16 @@ func (m *writer) run(ctx context.Context, op string, id int64, in fields) (write
 	summary := fmt.Sprintf("Account: %s\nOperation: %s\nTarget SSI server ID: %d (zero = new record)\nRequested saved values:\n%s\n\nType allow_once to authorize this exact write.", account, op, id, data)
 	deadline, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	if !m.approve(deadline, summary) || deadline.Err() != nil {
+	approved := false
+	if op == "create" {
+		if found, ok := consumeOperatorApproval(m.dir, summary); found {
+			if !ok {
+				return out, errors.New("the local one-shot approval is expired or does not match this account and dive")
+			}
+			approved = true
+		}
+	}
+	if (!approved && !m.approve(deadline, summary)) || deadline.Err() != nil {
 		return out, errors.New("write was not approved in the local confirmation dialog")
 	}
 	f, err := os.OpenFile(pending, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -382,6 +391,40 @@ func (m *writer) run(ctx context.Context, op string, id int64, in fields) (write
 		return out, errors.New("SSI change was read back, but the journal could not be cleared; review before further writes")
 	}
 	return writeOutput{ID: id, Status: "verified"}, nil
+}
+
+// An operator may preapprove one exact create from the private local host.
+// There is no MCP argument or API for issuing this permit. Edit/remove still
+// require the desktop confirmation, and the durable pending journal applies.
+type operatorPermit struct {
+	Action        string    `json:"action"`
+	PreviewSHA256 string    `json:"preview_sha256"`
+	ExpiresAt     time.Time `json:"expires_at"`
+}
+
+func consumeOperatorApproval(dir, preview string) (found, approved bool) {
+	p := filepath.Join(dir, "approve-once.json")
+	info, err := os.Lstat(p)
+	if os.IsNotExist(err) {
+		return false, false
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || info.Size() > 1024 {
+		return true, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return true, false
+	}
+	var permit operatorPermit
+	now := time.Now()
+	sum := sha256.Sum256([]byte(preview))
+	if json.Unmarshal(b, &permit) != nil || permit.Action != "allow_once" || permit.PreviewSHA256 != fmt.Sprintf("%x", sum) || !now.Before(permit.ExpiresAt) || permit.ExpiresAt.Sub(now) > 5*time.Minute {
+		return true, false
+	}
+	if os.Remove(p) != nil || syncDir(dir) != nil {
+		return true, false
+	}
+	return true, true
 }
 
 func localApproval(ctx context.Context, preview string) bool {

@@ -2,14 +2,37 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestOperatorPreapprovalIsExactAndSingleUse(t *testing.T) {
+	dir := t.TempDir()
+	preview := "approved fixture preview"
+	sum := sha256.Sum256([]byte(preview))
+	permit := operatorPermit{Action: "allow_once", PreviewSHA256: fmt.Sprintf("%x", sum), ExpiresAt: time.Now().Add(time.Minute)}
+	encoded, _ := json.Marshal(permit)
+	if err := os.WriteFile(filepath.Join(dir, "approve-once.json"), encoded, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if found, approved := consumeOperatorApproval(dir, "different preview"); !found || approved {
+		t.Fatalf("wrong payload: %v %v", found, approved)
+	}
+	if found, approved := consumeOperatorApproval(dir, preview); !found || !approved {
+		t.Fatalf("exact payload: %v %v", found, approved)
+	}
+	if found, approved := consumeOperatorApproval(dir, preview); found || approved {
+		t.Fatalf("replayed approval: %v %v", found, approved)
+	}
+}
 
 func TestWriteIdentityAcceptsNumericStrings(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
