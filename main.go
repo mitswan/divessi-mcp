@@ -37,14 +37,25 @@ func directHTTP() *http.Client {
 }
 
 func (c *ssiClient) request(ctx context.Context, action string, params url.Values, out any) error {
+	return c.exchange(ctx, http.MethodGet, action, params, nil, out)
+}
+
+func (c *ssiClient) exchange(ctx context.Context, method, action string, params, form url.Values, out any) error {
 	for k, v := range map[string]string{"what": action, "ssiapp": "0815_IOS", "version": "IOS_5.0.43", "appVersion": "5.0.43", "platform": "IOS", "context": "s", "brand": "SSI"} {
 		params.Set(k, v)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/a21.php?"+params.Encode(), nil)
+	var bodyReader io.Reader
+	if form != nil {
+		bodyReader = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+"/a21.php?"+params.Encode(), bodyReader)
 	if err != nil {
 		return errors.New("could not construct SSI request")
 	}
 	req.Header.Set("Accept", "application/json, text/plain, */*")
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
 	req.Header.Set("User-Agent", "Dart/3.12 (dart:io)")
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -172,7 +183,7 @@ type detailInput struct {
 }
 
 func newServer(client *ssiClient) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "divessi-mcp", Version: "0.1.0"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "divessi-mcp", Version: "0.2.0"}, nil)
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolPtr(true)}
 	mcp.AddTool(server, &mcp.Tool{Name: "list_dives", Description: "Read active dives from your SSI logbook, newest date/time first. Returns a page and the total active count.", Annotations: readOnly}, func(ctx context.Context, _ *mcp.CallToolRequest, in listInput) (*mcp.CallToolResult, listOutput, error) {
 		if in.Limit == 0 {
@@ -219,6 +230,7 @@ func newServer(client *ssiClient) *mcp.Server {
 		}
 		return nil, dive{}, errors.New("no active SSI dive found for that server ID")
 	})
+	addWriteTools(server, client)
 	return server
 }
 

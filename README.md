@@ -1,11 +1,14 @@
 # DiveSSI MCP
 
-An independent, **read-only Go MCP server** for your own MySSI / DiveSSI logbook. It runs over **stdio** using the official Go MCP SDK; it does not listen on a network port.
+An independent **Go MCP server** for your own MySSI / DiveSSI logbook. It runs over **stdio** using the official Go MCP SDK; it does not listen on a network port.
 
 | Tool | What it returns |
 | --- | --- |
 | `list_dives` | Active dive summaries, newest first, with an active total, offset, and `has_more`. Optional `limit` (1–100, default 25) and `offset` (default 0). |
 | `get_dive` | One active dive by its SSI **server ID** from `list_dives`, not by its dive number. |
+| `create_dive` | Create one real dive. Requires the actual date, local entry time, maximum depth and duration. Do not invent missing data. |
+| `edit_dive` | Apply a bounded `changes` object to one active dive by SSI server ID, preserving unrelated server fields. |
+| `remove_dive` | Request a soft deletion by SSI server ID, without requesting a profile count reset. |
 
 Summaries contain the server ID, date, entry time, maximum depth in metres, duration in minutes and site ID when available. Free-text notes and personal profile data are deliberately excluded. A missing or malformed upstream logbook is reported as an error, not as zero dives.
 
@@ -30,11 +33,17 @@ Supply credentials **only in the MCP subprocess environment**, using your MCP cl
 
 Login is lazy. A token obtained by this process is kept in memory only; restart with fresh credentials or a fresh token if the session expires. Tool discovery does not contact SSI. Don't put credentials in tool arguments, command-line flags, version control, or logs. The upstream API puts credentials and tokens in query strings; the client refuses redirects, disables environment proxies, and does not return raw URLs, transport errors, or response bodies to the model.
 
+## Enable writes locally (optional)
+
+Writes are disabled by default. To enable them on a Linux desktop, install Zenity at `/usr/bin/zenity` and configure `DIVESSI_WRITE_DIR` in the MCP subprocess environment to point to a dedicated, absolute, private directory you create yourself (`mkdir -m 700 /absolute/path/to/private-write-journal`). The subprocess needs access to your graphical session. Do not use a network share or share the directory with another account. Only launch this MCP with a client and local desktop you trust.
+
+Review the exact target and requested saved values in the **local** dialog. Type `allow_once` there to approve one mutation. There is no tool argument or chat response that suppresses this prompt. Edits and removals require a readable active record and a fresh snapshot before sending. Creation blocks an existing active dive at the same date and entry time. A save counts as successful only after a separate authenticated read sees the exact expected result. If the outcome is uncertain, a `pending` file freezes further writes across process restarts. Inspect the SSI logbook before manually resolving the journal; never clear it just to retry an unclear submission. A missing record alone does not confirm removal; an observed deletion marker is required.
+
 ## API status and scope
 
-This is **unofficial** and not affiliated with, endorsed by, or supported by Scuba Schools International or HEAD Watersports. It implements a small read-only subset of the wire contract documented by [agrippa1994/divessi-client](https://github.com/agrippa1994/divessi-client/tree/0039646e6c71aa237bb9766176f1c5ae5bde906f). The service can change or restrict access. Use it only with your own or explicitly authorized account.
+This is **unofficial** and not affiliated with, endorsed by, or supported by Scuba Schools International or HEAD Watersports. It implements a small subset of the wire contract documented by [agrippa1994/divessi-client](https://github.com/agrippa1994/divessi-client/tree/0039646e6c71aa237bb9766176f1c5ae5bde906f). The service can change or restrict access. Use it only with your own or explicitly authorized account.
 
-This initial version is tested against synthetic HTTP fixtures. Successful authentication and live logbook reads have **not** been independently validated against an SSI account. No create, update, delete, import, or bulk-sync actions are implemented.
+The read and write paths are tested against synthetic HTTP fixtures, including an uncertain save and the resulting write freeze. Successful authentication, field acceptance, and live account mutations have **not** been independently validated. Bulk imports and automated writes are not implemented.
 
 ## Verification
 

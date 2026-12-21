@@ -49,13 +49,16 @@ def main():
             send(requests[1])
             send(requests[2])
             tools = receive(2)["result"]["tools"]
-            assert {t["name"] for t in tools} == {"list_dives", "get_dive"}
-            assert all(t["annotations"]["readOnlyHint"] for t in tools)
+            assert {t["name"] for t in tools} == {"list_dives", "get_dive", "create_dive", "edit_dive", "remove_dive"}
+            assert {t["name"] for t in tools if t["annotations"].get("readOnlyHint")} == {"list_dives", "get_dive"}
             send(requests[3])
             missing = receive(3)["result"]
             assert missing["isError"] and "DIVESSI_TOKEN" in missing["content"][0]["text"]
             send(requests[4])
             bad = receive(4)
+            send({"id": 5, "method": "tools/call", "params": {"name": "remove_dive", "arguments": {"id": 1}}})
+            blocked = receive(5)["result"]
+            assert blocked["isError"] and "writes disabled" in blocked["content"][0]["text"]
             assert "unexpected" in json.dumps(bad), bad
             assert "error" in bad or bad.get("result", {}).get("isError"), bad
             _, stderr = proc.communicate(timeout=5)

@@ -52,7 +52,7 @@ func TestLoginAndLogbookThroughMCP(t *testing.T) {
 	}
 	defer cs.Close()
 	tools, err := cs.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 2 || logins.Load() != 0 || reads.Load() != 0 {
+	if err != nil || len(tools.Tools) != 5 || logins.Load() != 0 || reads.Load() != 0 {
 		t.Fatalf("discovery was not lazy: %v", err)
 	}
 	call := func(name string, args map[string]any) *mcp.CallToolResult {
