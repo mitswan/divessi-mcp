@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go mod verify
+      - run: go test -race ./...
+      - run: go vet ./...
+      - run: go build -trimpath -o ./bin/divessi-mcp .
+      - run: python3 scripts/stdio_smoke.py ./bin/divessi-mcp
