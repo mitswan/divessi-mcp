@@ -162,17 +162,19 @@ func (m *writer) identity(ctx context.Context, token string) (string, error) {
 		return m.account, nil
 	}
 	var p struct {
-		MID    int64 `json:"mid"`
-		UserID int64 `json:"user_id"`
+		MID    json.RawMessage `json:"mid"`
+		UserID json.RawMessage `json:"user_id"`
 	}
 	if err := m.client.request(ctx, "get_user_data", url.Values{"token": {token}, "lang": {"eng"}}, &p); err != nil {
 		return "", err
 	}
-	if p.MID > 0 {
-		return fmt.Sprintf("SSI account %d", p.MID), nil
-	}
-	if p.UserID > 0 {
-		return fmt.Sprintf("SSI account %d", p.UserID), nil
+	for _, field := range []json.RawMessage{p.MID, p.UserID} {
+		var n json.Number
+		if json.Unmarshal(field, &n) == nil {
+			if id, err := n.Int64(); err == nil && id > 0 {
+				return fmt.Sprintf("SSI account %d", id), nil
+			}
+		}
 	}
 	return "", errors.New("cannot verify the authenticated SSI account identity for a write")
 }

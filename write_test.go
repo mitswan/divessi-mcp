@@ -11,6 +11,21 @@ import (
 	"testing"
 )
 
+func TestWriteIdentityAcceptsNumericStrings(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("what") != "get_user_data" {
+			t.Error("not a profile request")
+		}
+		w.Write([]byte(`{"mid":"42","user_id":"fixture-alias"}`))
+	}))
+	defer srv.Close()
+	m := &writer{client: &ssiClient{base: srv.URL + "/app", http: srv.Client()}}
+	got, err := m.identity(context.Background(), "fixture-token")
+	if err != nil || got != "SSI account 42" {
+		t.Fatalf("identity: %q %v", got, err)
+	}
+}
+
 func TestWriteCycleVerifiesExactRecords(t *testing.T) {
 	rows := map[int64]map[string]any{}
 	posts := 0
